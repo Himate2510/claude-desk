@@ -126,7 +126,7 @@ fn scan_file(conn: &mut Connection, path: &Path, root: &Path) -> Result<(), Box<
         db::upsert_turn(&tx, &t)?;
     }
     if is_main && !session_id.is_empty() {
-        db::upsert_session(&tx, &session_id, &cwd, &title, Some(&path.to_string_lossy()), &first_ts, &last_ts)?;
+        db::upsert_session(&tx, &session_id, &cwd, &title, Some(&path.to_string_lossy()), &first_ts, &last_ts, "")?;
     }
     tx.commit()?;
     Ok(())

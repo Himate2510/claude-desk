@@ -26,6 +26,12 @@ cd src-tauri && cargo build --release   # binary: src-tauri/target/release/claud
 ```
 Dev: `npm run tauri dev`.
 
+## Slash commands
+Type `/` in the composer for a palette. App commands: `/new`, `/clear`, `/model`, `/mode`, `/theme`, `/stop`.
+Everything else (`/advisor opus`, `/context`, `/compact`, skills, custom commands…) is forwarded to `claude -p`;
+the command list comes from the CLI's `init` event and its output is shown in the chat.
+The session list only shows chats created in Claude Desk (other apps' transcripts still count toward usage totals).
+
 ## Notes
 - Prompts run as `claude -p --output-format stream-json --verbose --include-partial-messages --forward-subagent-text` (+ `--resume`, `--model`, `--permission-mode`); the prompt is sent on stdin.
 - In `-p` mode tools that need approval are denied under `default` mode; use `acceptEdits` or `plan`. Denials are shown in the chat.

@@ -39,6 +39,7 @@ export class Chat {
   private cards = new Map<string, Card>();
   private streamed = new Set<string>();
   private raf = 0;
+  private hasContent = false;
 
   constructor(private root: HTMLElement) {
     this.clear();
@@ -61,6 +62,7 @@ export class Chat {
   private nearBottom(): boolean { return this.root.scrollHeight - this.root.scrollTop - this.root.clientHeight < 120; }
   private scroll(stick: boolean): void { if (stick) this.root.scrollTop = this.root.scrollHeight; }
   private append(el: HTMLElement, into?: HTMLElement): void {
+    if (!el.classList.contains("typing") && !el.classList.contains("runfoot") && !el.classList.contains("notice")) { this.clearTyping(); this.hasContent = true; }
     const stick = this.nearBottom();
     this.root.querySelector(".empty")?.remove();
     (into ?? this.root).appendChild(el);
@@ -75,8 +77,18 @@ export class Chat {
   beginTurn(): HTMLElement {
     this.cur = h("div", "turn");
     this.append(this.cur);
+    this.hasContent = false;
     return this.cur;
   }
+
+  /** Bouncing dots shown until the first block of the reply arrives. */
+  showTyping(): void {
+    const t = this.cur ?? this.beginTurn();
+    if (!t.querySelector(":scope > .typing")) this.append(h("div", "typing", "<i></i><i></i><i></i>"), t);
+  }
+  private clearTyping(): void { this.cur?.querySelector(":scope > .typing")?.remove(); }
+
+  endRun(): void { this.clearTyping(); }
 
   private container(parent?: string | null): HTMLElement {
     if (parent) { const c = this.cards.get(parent); if (c) return c.sub; }
@@ -231,7 +243,12 @@ export class Chat {
   }
 
   footer(r: Json): void {
+    this.clearTyping();
     const into = this.cur ?? this.beginTurn();
+    // Slash commands (e.g. /advisor, /context) answer with plain result text and no assistant message.
+    if (!this.hasContent && !r.isError && r.result) {
+      this.append(h("div", "md cmdout", renderMarkdown(String(r.result))), into);
+    }
     this.append(h("div", "runfoot", esc(`${r.numTurns} turn${r.numTurns === 1 ? "" : "s"} · ${secs(r.durationMs)} (API ${secs(r.durationApiMs)}) · ${usd(r.totalCostUsd)} API-equivalent`)), into);
     for (const d of r.permissionDenials ?? []) {
       this.notice(`Permission denied for ${d.tool_name ?? "tool"} — switch the permission mode (acceptEdits / plan) or pre-approve it in Claude settings.`);

@@ -137,7 +137,7 @@ fn handle(app: &AppHandle, ctx: &mut Ctx, v: &Value, prompt_title: &str) {
                 }
                 let now = db::now_rfc3339();
                 if let Ok(conn) = state.db.lock() {
-                    let _ = db::upsert_session(&conn, &info.session_id, &ctx.cwd, prompt_title, None, &now, &now);
+                    let _ = db::upsert_session(&conn, &info.session_id, &ctx.cwd, prompt_title, None, &now, &now, "app");
                 }
                 let _ = app.emit("claude-init", &info);
             }

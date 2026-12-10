@@ -3,7 +3,8 @@ import { Chat } from "./chat.js";
 import { base } from "./format.js";
 import { esc } from "./markdown.js";
 import { Telemetry } from "./telemetry.js";
-import { initTheme } from "./theme.js";
+import { initTheme, setMode, cycleTheme } from "./theme.js";
+import * as slash from "./slash.js";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const store = {
@@ -68,7 +69,7 @@ async function loadSessions(): Promise<void> {
   const list = await invoke<any[]>("list_sessions", { project: all ? null : cwd, query: $<HTMLInputElement>("search").value });
   $("sessions").innerHTML = list.map((s) =>
     `<button class="sess${s.sessionId === sessionId ? " active" : ""}" data-id="${esc(s.sessionId)}"><span class="t">${esc(s.title || "(untitled)")}</span><span class="m">${esc(base(s.project))} · ${esc(new Date(s.lastTs).toLocaleString())}</span></button>`).join("")
-    || '<div class="muted tiny">No sessions found</div>';
+    || '<div class="muted tiny">No Claude Desk chats yet</div>';
 }
 $("sessions").onclick = async (e) => {
   const b = (e.target as HTMLElement).closest<HTMLElement>(".sess");
@@ -89,27 +90,83 @@ $("btn-new").onclick = () => {
   $("title").textContent = "New chat"; void loadSessions(); void tele.refresh();
 };
 
+// ---------- slash commands ----------
+function toast(msg: string): void {
+  document.getElementById("toast")?.remove();
+  const t = document.createElement("div");
+  t.id = "toast"; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2200);
+}
+function newChat(): void { $("btn-new").click(); }
+function runLocal(name: string, arg: string): void {
+  switch (name) {
+    case "new": case "clear": newChat(); toast("New chat"); break;
+    case "stop": void invoke("stop_generation"); break;
+    case "theme": if (arg) { setMode(arg); toast(`Theme: ${arg}`); } else cycleTheme(); break;
+    case "model": {
+      if (!["default", "sonnet", "opus", "haiku"].includes(arg)) { toast("Usage: /model default|sonnet|opus|haiku"); break; }
+      selModel.value = arg; selModel.onchange?.(new Event("change")); toast(`Model: ${arg}`); break;
+    }
+    case "mode": {
+      if (!["default", "plan", "acceptEdits"].includes(arg)) { toast("Usage: /mode default|plan|acceptEdits"); break; }
+      selPerm.value = arg; selPerm.onchange?.(new Event("change")); toast(`Permissions: ${arg}`); break;
+    }
+  }
+}
+const pop = $("slash");
+let items: slash.Cmd[] = [], sel = 0;
+function renderPop(): void {
+  pop.innerHTML = items.map((c, i) => `<div class="it${i === sel ? " sel" : ""}" data-i="${i}" role="option"><span class="nm">/${esc(c.name)}</span><span class="ds">${esc(c.desc)}</span>${c.local ? '<span class="tg">app</span>' : ""}</div>`).join("");
+  pop.querySelector(".sel")?.scrollIntoView({ block: "nearest" });
+}
+function updatePop(): void {
+  const m = input.value.match(/^\/([\w:.-]*)$/);
+  items = m ? slash.match(m[1]) : [];
+  sel = 0;
+  pop.hidden = items.length === 0;
+  if (items.length) renderPop();
+}
+function pick(i: number): void {
+  const c = items[i];
+  if (!c) return;
+  input.value = `/${c.name} `;
+  pop.hidden = true; items = [];
+  input.focus();
+}
+pop.addEventListener("mousedown", (e) => { e.preventDefault(); const it = (e.target as HTMLElement).closest<HTMLElement>(".it"); if (it) pick(+it.dataset.i!); });
+
 // ---------- composer ----------
 const input = $<HTMLTextAreaElement>("input");
 function setRunning(r: boolean): void {
   running = r;
   $("btn-send").hidden = r; $("btn-stop").hidden = !r;
-  input.placeholder = r ? "Claude is working…" : "Message Claude…  (Enter to send, Shift+Enter for newline)";
+  input.placeholder = r ? "Claude is working…" : "Message Claude…   “/” for commands";
 }
 async function send(): Promise<void> {
   const prompt = input.value.trim();
-  if (!prompt || running) return;
+  if (!prompt) return;
+  const cmd = slash.parse(prompt);
+  if (cmd && slash.isLocal(cmd.name)) { input.value = ""; pop.hidden = true; runLocal(cmd.name, cmd.arg); return; }
+  if (running) return;
   if (!authed) { await checkAuth(); if (!authed) return; }
-  input.value = ""; input.style.height = "auto";
-  chat.addUser(prompt); chat.beginTurn();
+  input.value = ""; input.style.height = "auto"; pop.hidden = true;
+  chat.addUser(prompt); chat.beginTurn(); chat.showTyping();
   if (!sessionId) $("title").textContent = prompt.slice(0, 80);
   setRunning(true);
   try {
     await invoke("send_prompt", { req: { prompt, cwd, session_id: sessionId || null, model: selModel.value, permission_mode: selPerm.value } });
   } catch (e) { chat.notice(String(e), true); setRunning(false); }
 }
+input.addEventListener("keydown", (e) => {
+  if (!pop.hidden) {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); sel = (sel + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length; renderPop(); return; }
+    if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) { e.preventDefault(); pick(sel); return; }
+    if (e.key === "Escape") { pop.hidden = true; return; }
+  }
+});
 input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); void send(); } });
-input.addEventListener("input", () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 220) + "px"; });
+input.addEventListener("input", () => { updatePop(); input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 220) + "px"; });
 $("btn-send").onclick = () => void send();
 $("btn-stop").onclick = () => void invoke("stop_generation");
 document.addEventListener("click", (e) => {
@@ -122,6 +179,7 @@ listen<{ runId: string; event: any }>("claude-event", ({ event: ev }) => {
   switch (ev.type) {
     case "stream_event": chat.streamEvent(ev); break;
     case "assistant": case "user": chat.message(ev); break;
+    case "system": if (ev.subtype === "init" && Array.isArray(ev.slash_commands)) slash.setRemoteCommands(ev.slash_commands); break;
   }
 });
 listen<{ sessionId: string; model: string; tools: string[]; claudeCodeVersion: string }>("claude-init", (i) => {
@@ -134,7 +192,7 @@ listen<any>("claude-result", (r) => {
   if (r.isError && /log ?in|authenticat|oauth|401|expired/i.test(r.result)) void checkAuth();
 });
 listen<{ code: number | null; stderr: string }>("claude-done", (d) => {
-  setRunning(false);
+  setRunning(false); chat.endRun();
   if (d.code && d.stderr.trim()) { chat.notice(d.stderr.trim(), true); if (/log ?in|authenticat|oauth|401/i.test(d.stderr)) void checkAuth(); }
   void loadSessions(); tele.refreshSoon();
 });

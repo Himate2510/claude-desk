@@ -14,6 +14,12 @@ export function applyTheme(mode: ThemeMode = getMode()): void {
   if (label) label.textContent = mode[0].toUpperCase() + mode.slice(1);
 }
 
+export function setMode(m: string): void {
+  if (m !== "dark" && m !== "light" && m !== "system") return;
+  localStorage.setItem("cd.theme", m);
+  applyTheme(m);
+}
+
 export function cycleTheme(): void {
   const next = ORDER[(ORDER.indexOf(getMode()) + 1) % ORDER.length];
   localStorage.setItem("cd.theme", next);

@@ -37,6 +37,13 @@ pub fn open(path: &Path) -> rusqlite::Result<Connection> {
          CREATE INDEX IF NOT EXISTS model_usage_session ON model_usage(session_id);
          CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY, mtime INTEGER, size INTEGER);",
     )?;
+    // Migration: remember which sessions were created by this app.
+    let has_origin = conn
+        .prepare("SELECT 1 FROM pragma_table_info('sessions') WHERE name='origin'")?
+        .exists([])?;
+    if !has_origin {
+        conn.execute("ALTER TABLE sessions ADD COLUMN origin TEXT NOT NULL DEFAULT ''", [])?;
+    }
     Ok(conn)
 }
 
@@ -73,16 +80,19 @@ pub fn upsert_turn(conn: &Connection, t: &TurnRow) -> rusqlite::Result<()> {
     Ok(())
 }
 
-pub fn upsert_session(conn: &Connection, id: &str, project: &str, title: &str, path: Option<&str>, first_ts: &str, last_ts: &str) -> rusqlite::Result<()> {
+/// `origin` is "app" for sessions started from Claude Desk, "" for transcripts found by the scanner.
+#[allow(clippy::too_many_arguments)]
+pub fn upsert_session(conn: &Connection, id: &str, project: &str, title: &str, path: Option<&str>, first_ts: &str, last_ts: &str, origin: &str) -> rusqlite::Result<()> {
     conn.execute(
-        "INSERT INTO sessions(session_id,project,title,path,first_ts,last_ts) VALUES(?1,?2,?3,?4,?5,?6)
+        "INSERT INTO sessions(session_id,project,title,path,first_ts,last_ts,origin) VALUES(?1,?2,?3,?4,?5,?6,?7)
          ON CONFLICT(session_id) DO UPDATE SET
            project=CASE WHEN excluded.project<>'' THEN excluded.project ELSE project END,
            title=CASE WHEN title='' THEN excluded.title ELSE title END,
            path=COALESCE(excluded.path,path),
+           origin=CASE WHEN excluded.origin<>'' THEN excluded.origin ELSE origin END,
            first_ts=CASE WHEN first_ts='' OR (excluded.first_ts<>'' AND excluded.first_ts<first_ts) THEN excluded.first_ts ELSE first_ts END,
            last_ts=CASE WHEN excluded.last_ts>last_ts THEN excluded.last_ts ELSE last_ts END",
-        params![id, project, title, path, first_ts, last_ts],
+        params![id, project, title, path, first_ts, last_ts, origin],
     )?;
     Ok(())
 }
@@ -189,7 +199,7 @@ pub fn list_sessions(conn: &Connection, project: Option<&str>, query: &str) -> V
         "SELECT s.session_id,s.project,s.title,s.last_ts,
                 COALESCE((SELECT SUM(input+output+cache_read+cache_write) FROM turns t WHERE t.session_id=s.session_id),0)
          FROM sessions s
-         WHERE s.path IS NOT NULL AND (?1 IS NULL OR s.project=?1) AND (s.title LIKE ?2 OR s.session_id LIKE ?2 OR s.project LIKE ?2)
+         WHERE s.path IS NOT NULL AND s.origin='app' AND (?1 IS NULL OR s.project=?1) AND (s.title LIKE ?2 OR s.session_id LIKE ?2 OR s.project LIKE ?2)
          ORDER BY s.last_ts DESC LIMIT 300",
         params![project, like],
         |r| Ok(json!({ "sessionId": r.get::<_, String>(0)?, "project": r.get::<_, String>(1)?, "title": r.get::<_, String>(2)?,
