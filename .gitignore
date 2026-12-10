@@ -1,0 +1,4 @@
+node_modules/
+target/
+ui/js/
+src-tauri/gen/

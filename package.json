@@ -1,0 +1,15 @@
+{
+  "name": "claude-desk",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p ui",
+    "typecheck": "tsc -p ui --noEmit",
+    "dev": "tauri dev",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2",
+    "typescript": "^5"
+  }
+}

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Claude Desk</title>
+<script>
+  // Apply the saved theme before first paint (no flash).
+  (function () {
+    var m = localStorage.getItem("cd.theme") || "system";
+    var dark = m === "dark" || (m === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+  })();
+</script>
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div class="brand">Claude Desk</div>
+    <div id="account" class="account">
+      <span id="acct-dot" class="dot"></span>
+      <div class="acct-text"><div id="acct-title">Checking…</div><div id="acct-sub" class="muted"></div></div>
+      <button id="btn-check-auth" class="ghost small" title="Check auth">Check Auth</button>
+    </div>
+
+    <label class="field-label">Project folder</label>
+    <div class="row">
+      <div id="cwd" class="path" title=""></div>
+      <button id="btn-folder" class="small">Browse…</button>
+    </div>
+
+    <div class="row two">
+      <div>
+        <label class="field-label" for="sel-model">Model</label>
+        <select id="sel-model">
+          <option value="default">default</option><option value="sonnet">sonnet</option>
+          <option value="opus">opus</option><option value="haiku">haiku</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label" for="sel-perm">Permissions</label>
+        <select id="sel-perm">
+          <option value="default">default</option><option value="plan">plan</option>
+          <option value="acceptEdits">acceptEdits</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row between">
+      <label class="field-label nomargin">Sessions</label>
+      <button id="btn-new" class="small primary">+ New chat</button>
+    </div>
+    <input id="search" type="search" placeholder="Search sessions…" />
+    <label class="check"><input id="all-projects" type="checkbox" /> All projects</label>
+    <div id="sessions" class="sessions"></div>
+    <div id="scan" class="muted tiny"></div>
+  </aside>
+
+  <main id="center">
+    <header id="topbar">
+      <div id="title" class="title">New chat</div>
+      <div class="spacer"></div>
+      <button id="btn-theme" class="ghost" title="Theme (Ctrl/Cmd+Shift+L)">◐ <span id="theme-label">System</span></button>
+      <button id="btn-drawer" class="ghost" title="Toggle telemetry">▤ Usage</button>
+    </header>
+    <div id="messages"></div>
+    <div id="composer">
+      <textarea id="input" rows="1" placeholder="Message Claude…  (Enter to send, Shift+Enter for newline)"></textarea>
+      <button id="btn-send" class="primary">Send</button>
+      <button id="btn-stop" class="danger" hidden>Stop</button>
+    </div>
+  </main>
+
+  <aside id="drawer">
+    <div class="d-head"><strong>Telemetry</strong><span id="d-session" class="muted tiny"></span></div>
+    <section>
+      <h3>Session</h3>
+      <div id="tiles" class="tiles"></div>
+      <div id="session-meta" class="muted small-text"></div>
+      <div id="value" class="value"></div>
+    </section>
+    <section><h3>Per-model breakdown</h3><div id="models"></div></section>
+    <section><h3>Turn by turn</h3><div id="turns" class="scroll"></div></section>
+    <section>
+      <h3>History</h3>
+      <div id="hist-tiles" class="tiles two"></div>
+      <h4>Daily (30 d)</h4><div id="by-day" class="scroll short"></div>
+      <h4>Per project</h4><div id="by-project" class="scroll short"></div>
+      <h4>All-time by model</h4><div id="by-model"></div>
+    </section>
+  </aside>
+</div>
+
+<div id="auth-modal" class="modal" hidden>
+  <div class="modal-card">
+    <h2>Sign in to Claude</h2>
+    <p>This app uses your <strong>Claude Pro/Max subscription</strong> through the official <code>claude</code> CLI. API keys are never used or stored.</p>
+    <p id="auth-detail" class="muted"></p>
+    <button id="btn-login" class="primary big">Sign in with Claude Pro (OAuth)</button>
+    <pre id="login-out" class="login-out" hidden></pre>
+    <div class="row between"><button id="btn-recheck" class="ghost small">Check again</button><span id="login-state" class="muted tiny"></span></div>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
