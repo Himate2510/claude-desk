@@ -201,3 +201,16 @@ details[open] > summary::before { transform: rotate(90deg); }
 #toast { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); background: var(--bg3); border: 1px solid var(--border); padding: 6px 14px; border-radius: 20px; box-shadow: var(--shadow); font-size: 13px; animation: rise .2s var(--ease) both; z-index: 20; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
 #messages > .user { margin-left: auto; margin-right: max(20px, calc((100% - 860px) / 2 + 20px)); padding: 8px 14px !important; width: fit-content; max-width: min(640px, calc(100% - 40px)); }
+
+/* ---- custom dropdown ---- */
+.dd { position: relative; }
+.dd-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; text-align: left; }
+.dd-btn:hover { border-color: var(--fg2); }
+.dd.open .dd-btn, .dd-btn:focus-visible { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.dd-btn svg { color: var(--fg2); flex: none; transition: transform var(--dur) var(--ease); }
+.dd.open .dd-btn svg { transform: rotate(180deg); color: var(--accent); }
+.dd-menu { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; min-width: 100%; padding: 4px; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; box-shadow: var(--shadow); opacity: 0; visibility: hidden; transform: translateY(-4px) scale(.98); transform-origin: top; transition: opacity .14s var(--ease), transform .14s var(--ease), visibility 0s .14s; }
+.dd.open .dd-menu { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+.dd-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; }
+.dd-opt.act, .dd-opt:hover { background: var(--bg3); }
+.dd-opt.on { color: var(--accent); font-weight: 600; }

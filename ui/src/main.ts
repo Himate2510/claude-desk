@@ -5,6 +5,7 @@ import { esc } from "./markdown.js";
 import { Telemetry } from "./telemetry.js";
 import { initTheme, setMode, cycleTheme } from "./theme.js";
 import * as slash from "./slash.js";
+import { enhanceSelect } from "./select.js";
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const store = {
@@ -56,8 +57,9 @@ $("btn-check-auth").onclick = () => void checkAuth();
 // ---------- settings ----------
 const selModel = $<HTMLSelectElement>("sel-model"), selPerm = $<HTMLSelectElement>("sel-perm");
 selModel.value = store.get("model", "default"); selPerm.value = store.get("perm", "default");
-selModel.onchange = () => store.set("model", selModel.value);
-selPerm.onchange = () => store.set("perm", selPerm.value);
+selModel.addEventListener("change", () => store.set("model", selModel.value));
+selPerm.addEventListener("change", () => store.set("perm", selPerm.value));
+enhanceSelect(selModel); enhanceSelect(selPerm);
 function setCwd(p: string): void { cwd = p; store.set("cwd", p); $("cwd").textContent = p; $("cwd").title = p; void loadSessions(); }
 $("btn-folder").onclick = async () => { const p = await invoke<string | null>("pick_folder"); if (p) setCwd(p); };
 $("btn-drawer").onclick = () => { $("app").classList.toggle("no-drawer"); store.set("drawer", $("app").classList.contains("no-drawer") ? "0" : "1"); };
@@ -106,11 +108,11 @@ function runLocal(name: string, arg: string): void {
     case "theme": if (arg) { setMode(arg); toast(`Theme: ${arg}`); } else cycleTheme(); break;
     case "model": {
       if (!["default", "sonnet", "opus", "haiku"].includes(arg)) { toast("Usage: /model default|sonnet|opus|haiku"); break; }
-      selModel.value = arg; selModel.onchange?.(new Event("change")); toast(`Model: ${arg}`); break;
+      selModel.value = arg; selModel.dispatchEvent(new Event("change")); toast(`Model: ${arg}`); break;
     }
     case "mode": {
       if (!["default", "plan", "acceptEdits"].includes(arg)) { toast("Usage: /mode default|plan|acceptEdits"); break; }
-      selPerm.value = arg; selPerm.onchange?.(new Event("change")); toast(`Permissions: ${arg}`); break;
+      selPerm.value = arg; selPerm.dispatchEvent(new Event("change")); toast(`Permissions: ${arg}`); break;
     }
   }
 }
